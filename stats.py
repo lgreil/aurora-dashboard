@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+"""Read-only statistics queries shared by the dashboards."""
+
+DAY = 86400
+
+
+def day_cutoff(col):
+    return col.sched.day_cutoff
+
+
+def daily_reviews(col, days, dids=None):
+    """Review counts per day, oldest first, today last."""
+    cutoff = day_cutoff(col)
+    where, args = "", []
+    if dids:
+        where = f" and cid in (select id from cards where did in ({','.join('?' * len(dids))}))"
+        args = list(dids)
+    rows = col.db.all(
+        "select cast((? - id / 1000) / 86400 as int) d, count() from revlog where id > ?" + where + " group by d",
+        cutoff, (cutoff - days * DAY) * 1000, *args)
+    per = {int(d): int(c) for d, c in rows}
+    return [per.get(i, 0) for i in range(days - 1, -1, -1)]
+
+
+def today_studied(col):
+    cards, secs = col.db.first(
+        "select count(), coalesce(sum(time), 0) / 1000.0 from revlog where id > ?",
+        (day_cutoff(col) - DAY) * 1000)
+    return int(cards or 0), float(secs or 0)
+
+
+def avg_seconds(col):
+    n, secs = col.db.first(
+        "select count(), coalesce(sum(min(time, 60000)), 0) / 1000.0 from revlog where id > ?",
+        (day_cutoff(col) - 7 * DAY) * 1000)
+    return (secs / n) if n else 8.0
+
+
+def streak(col):
+    cutoff = day_cutoff(col)
+    days = {int(d) for d in col.db.list(
+        "select distinct cast((? - id / 1000) / 86400 as int) from revlog where id > ?",
+        cutoff, (cutoff - 400 * DAY) * 1000)}
+    start = 0 if 0 in days else 1
+    n = 0
+    while (start + n) in days:
+        n += 1
+    return n, 0 in days
+
+
+def retention(col, days, dids=None, reviews_only=True):
+    """(percent or None, number of answers)."""
+    where, args = "", []
+    if dids:
+        where = f" and cid in (select id from cards where did in ({','.join('?' * len(dids))}))"
+        args = list(dids)
+    if reviews_only:
+        where += " and type = 1"
+    since = (day_cutoff(col) - days * DAY) * 1000 if days else 0
+    total, good = col.db.first(
+        "select count(), sum(case when ease > 1 then 1 else 0 end) from revlog where id > ? and ease > 0" + where,
+        since, *args)
+    total = int(total or 0)
+    return (round(100 * (good or 0) / total, 1) if total else None), total
+
+
+def forecast(col, days):
+    today = col.sched.today
+    rows = col.db.all(
+        "select due, count() from cards where queue in (2, 3) and due between ? and ? group by due",
+        today + 1, today + days)
+    per = {int(d): int(c) for d, c in rows}
+    return [per.get(today + i, 0) for i in range(1, days + 1)]
+
+
+def due_counts(col):
+    new = learn = review = 0
+    try:
+        for child in col.sched.deck_due_tree().children:
+            new += child.new_count
+            learn += child.learn_count
+            review += child.review_count
+    except Exception:
+        pass
+    return new, learn, review
+
+
+def card_states(col, dids):
+    ph = ",".join("?" * len(dids))
+    row = col.db.first(
+        f"select count(), sum(queue = 0), sum(queue in (1, 3)), sum(queue = 2 and ivl < 21), "
+        f"sum(queue = 2 and ivl >= 21), sum(queue < 0), sum(lapses >= 8) from cards where did in ({ph})", *dids)
+    total, new, learning, young, mature, suspended, hard = [int(v or 0) for v in row]
+    return dict(total=total, new=new, learning=learning, young=young, mature=mature,
+                suspended=suspended, hard=hard)
+
+
+def minutes(secs):
+    m = int(round(secs / 60))
+    if m < 1:
+        return "under a minute"
+    return f"{m} min" if m < 60 else f"{m // 60} h {m % 60:02d} min"
