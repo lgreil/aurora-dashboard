@@ -63,13 +63,24 @@ def render(col):
         streak_sub = "study today to keep it"
     else:
         streak_sub = "on track" if streak else "start today"
+    pace = f"{avg:.0f} s" if avg >= 10 else f"{avg:.1f} s"
     tiles = "".join([
-        ui.tile("due", "due", "Due today", due, f"≈ {stats.minutes(due * avg)}" if due else "all clear", seg),
+        ui.tile("due", "due", "Due today", due, f"≈ {stats.minutes(due * avg)}" if due else "all clear", seg,
+                tip=("Cards Anki will show you today across all decks, within your daily limits. "
+                     f"Time = due cards × your average time per answer over the last 7 days ({pace}). "
+                     "New cards usually need several answers, so the real time can be a bit longer.")),
         ui.tile("done", "done", "Studied", done, stats.minutes(secs) if done else "not started yet",
-                f'<div class="ax-bars">{bars}</div>'),
-        ui.tile("streak", "streak", "Streak", f"{streak}<small> d</small>", streak_sub),
-        ui.tile("ret", "ret", "Retention", f"{round(ret)}<small>%</small>" if ret is not None else "–", "reviews · 7 days"),
-        ui.tile("next", "next", "Tomorrow", ahead[0], "reviews scheduled"),
+                f'<div class="ax-bars">{bars}</div>',
+                tip="Answers you gave today and the time you spent. The bars show reviews per day over the last 7 days."),
+        ui.tile("streak", "streak", "Streak", f"{streak}<small> d</small>", streak_sub,
+                tip="Days in a row with at least one answered card. Today counts as soon as you answer one card."),
+        ui.tile("ret", "ret", "Retention", f"{round(ret)}<small>%</small>" if ret is not None else "–", "reviews · 7 days",
+                tip="Share of your review answers in the last 7 days that were not “Again”. Learning steps are not counted."),
+        ui.tile("next", "next", "Tomorrow", ahead[0],
+                f"reviews · ≈ {stats.minutes(ahead[0] * avg)}" if ahead[0] else "nothing scheduled yet",
+                tip=("Review cards already scheduled for tomorrow in Anki. This is the real schedule, not a guess. "
+                     "Not included: new cards, short learning steps and cards you forget today. "
+                     f"Daily limits can lower the number. Time is estimated at your pace of {pace} per answer.")),
     ])
     kpis = f'<section id="ax-kpis">{tiles}</section>'
 

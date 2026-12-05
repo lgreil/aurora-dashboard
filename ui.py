@@ -24,10 +24,13 @@ def icon(name, cls="ax-ico"):
             f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS[name]}</svg>')
 
 
-def tile(kind, ico, label, value, sub, extra="", info=None, tag="div"):
+def tile(kind, ico, label, value, sub, extra="", info=None, tag="div", tip=None):
     attrs = ""
+    if tip:
+        from html import escape
+        attrs += f' data-tip="{escape(tip)}"'
     if info:
-        attrs = f' data-info="{info}" onclick="axInfo(this)" tabindex="0" role="button"'
+        attrs += f' data-info="{info}" onclick="axInfo(this)" tabindex="0" role="button"'
     return (f'<{tag} class="ax-card ax-tile ax-{kind}"{attrs}><div class="ax-tile-head">{icon(ico)}<span>{label}</span></div>'
             f'<div class="ax-tile-value">{value}</div><div class="ax-tile-sub">{sub}</div>{extra}</{tag}>')
 
