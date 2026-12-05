@@ -102,6 +102,27 @@ def _setup_menu():
     mw.form.menuTools.addMenu(menu)
 
 
+# ---------------------------------------------------------------------------
+# Finished deck: Anki loads its own "congrats" page here, which skips
+# webview_will_set_content. Draw the normal overview page instead, so the
+# dashboard above takes over. Anki's page stays as the fallback.
+# ---------------------------------------------------------------------------
+_orig_finished = getattr(Overview, "_show_finished_screen", None)
+
+
+def _show_finished_screen(self, *args, **kwargs):
+    try:
+        self.web.stdHtml("", context=self)
+    except Exception as e:
+        print(f"Aurora finished screen: {e}")
+        if _orig_finished:
+            _orig_finished(self, *args, **kwargs)
+
+
+if _orig_finished:
+    Overview._show_finished_screen = _show_finished_screen
+
+
 gui_hooks.webview_will_set_content.append(on_webview_will_set_content)
 gui_hooks.deck_browser_will_render_content.append(on_deck_browser_will_render)
 gui_hooks.top_toolbar_did_init_links.append(on_toolbar_links)

@@ -28,14 +28,24 @@ def render(col):
         sub = (f"{cs['total']} cards <span class='ax-dot'>·</span> {due} due today "
                f"<span class='ax-dot'>·</span> ≈ {stats.minutes(eta)}")
     else:
-        sub = f"{cs['total']} cards <span class='ax-dot'>·</span> nothing due right now"
+        nd = stats.next_due(col, dids)
+        when = {None: "nothing scheduled", 0: "more later today", 1: "next cards tomorrow"}.get(
+            nd, f"next cards in {nd} days")
+        sub = f"{cs['total']} cards <span class='ax-dot'>·</span> done for today <span class='ax-dot'>·</span> {when}"
     ring = ui.ring([(new, "var(--ax-new)"), (learn, "var(--ax-learn)"), (review, "var(--ax-due)")],
                    due, "due today" if due else "all clear", f"New {new} · Learn {learn} · Review {review}")
+    if due:
+        actions = (f'<button class="ax-cta" onclick="pycmd(\'study\')">'
+                   f'{ui.icon("play", "ax-cta-ico")}Start Study<kbd>Space</kbd></button>')
+    else:
+        actions = (f'<button class="ax-cta" onclick="pycmd(\'studymore\')">'
+                   f'{ui.icon("done", "ax-cta-ico")}Custom Study</button>')
+        if cs["buried"]:
+            actions += (f'<button class="ax-ghost" onclick="pycmd(\'unbury\')">'
+                        f'Unbury {cs["buried"]}</button>')
     hero = (f'<section class="ax-card ax-hero"><div class="ax-hero-text"><div class="ax-kicker">{crumb}</div>'
             f'<h1>{title}</h1><p>{sub}</p>{ui.legend(new, learn, review)}'
-            f'<div class="ax-actions"><button class="ax-cta" onclick="pycmd(\'study\')">'
-            f'{ui.icon("play", "ax-cta-ico")}Start Study<kbd>Space</kbd></button>'
-            f'</div></div>{ring}</section>')
+            f'<div class="ax-actions">{actions}</div></div>{ring}</section>')
 
     # ---- tiles ----
     if recall is None or recall_n < 20:
@@ -88,7 +98,7 @@ def render(col):
                 f'<div class="ax-big">{week}<small> reviews this week</small></div>'
                 + ui.columns(hist, labels, recent=7) + '</section>')
 
-    space = """<script>document.addEventListener('keydown',function(e){
+    space = "" if not due else """<script>document.addEventListener('keydown',function(e){
       if(e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
       if(e.target.closest&&e.target.closest('input,textarea,select,button,a,[data-info]'))return;
       e.preventDefault(); if(!e.repeat) pycmd('study');

@@ -89,10 +89,23 @@ def card_states(col, dids):
     ph = ",".join("?" * len(dids))
     row = col.db.first(
         f"select count(), sum(queue = 0), sum(queue in (1, 3)), sum(queue = 2 and ivl < 21), "
-        f"sum(queue = 2 and ivl >= 21), sum(queue < 0), sum(lapses >= 8) from cards where did in ({ph})", *dids)
-    total, new, learning, young, mature, suspended, hard = [int(v or 0) for v in row]
+        f"sum(queue = 2 and ivl >= 21), sum(queue < 0), sum(lapses >= 8), sum(queue in (-2, -3)) "
+        f"from cards where did in ({ph})", *dids)
+    total, new, learning, young, mature, suspended, hard, buried = [int(v or 0) for v in row]
     return dict(total=total, new=new, learning=learning, young=young, mature=mature,
-                suspended=suspended, hard=hard)
+                suspended=suspended, hard=hard, buried=buried)
+
+
+def next_due(col, dids):
+    """Days until the next review or learning card in these decks is due (None if none)."""
+    ph = ",".join("?" * len(dids))
+    today = col.sched.today
+    day = col.db.scalar(
+        f"select min(due) from cards where did in ({ph}) and queue in (2, 3) and due > ?", *dids, today)
+    lrn = col.db.scalar(f"select min(due) from cards where did in ({ph}) and queue = 1", *dids)
+    if lrn and lrn > 10**9:  # intraday learning: unix timestamp
+        return 0
+    return (int(day) - today) if day else None
 
 
 def minutes(secs):
