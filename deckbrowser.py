@@ -17,15 +17,14 @@ def _greeting(hour):
     return "Good evening"
 
 
-def _deck_to_continue(col):
+def _deck_to_continue(col, tree):
     """(deck id, name) to continue: the current deck if it has cards due, else the first top-level deck that does."""
     def has_due(node):
         return node.new_count + node.learn_count + node.review_count > 0
 
-    try:
-        tops = list(col.sched.deck_due_tree().children)
-    except Exception:
+    if tree is None:
         return None
+    tops = list(tree.children)
     cur_id = col.decks.current()["id"]
     stack = list(tops)
     while stack:
@@ -43,7 +42,8 @@ def _deck_to_continue(col):
 
 def render(col):
     now = datetime.datetime.now()
-    new, learn, review = stats.due_counts(col)
+    tree = stats.due_tree(col)
+    new, learn, review = stats.due_counts(col, tree)
     due = new + learn + review
     done, secs = stats.today_studied(col)
     tm = stats.time_model(col)
@@ -62,17 +62,16 @@ def render(col):
     else:
         headline = "Nothing due today."
     cta = ""
-    target = _deck_to_continue(col) if due else None
+    target = _deck_to_continue(col, tree) if due else None
     if target:
         did, name = target
         name = html.escape(name.split("::")[-1])
-        cur = {"id": did}
-        cta = (f'<button class="ax-cta" onclick="return pycmd(\'open:{int(cur["id"])}\')">'
+        cta = (f'<button class="ax-cta" onclick="return pycmd(\'open:{int(did)}\')">'
                f'{ui.icon("play", "ax-cta-ico")}Continue {name}<kbd>Space</kbd><kbd>↵</kbd></button>'
                f"""<script>document.addEventListener('keydown',function(e){{
       if(['Space','Enter','NumpadEnter'].indexOf(e.code)<0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
       if(e.target.closest&&e.target.closest('input,textarea,select,button,a,[data-info]'))return;
-      e.preventDefault(); if(!e.repeat) pycmd('open:{int(cur["id"])}');
+      e.preventDefault(); if(!e.repeat) pycmd('open:{int(did)}');
     }},true);</script>""")
     date = f"{ui.DAYS[now.weekday()]}, {ui.MONTHS[now.month - 1]} {now.day}"
     ring = ui.ring([(done, "url(#ax-grad)"), (due, "transparent")], f"{pct}%", "today",

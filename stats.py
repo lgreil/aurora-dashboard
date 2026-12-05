@@ -73,10 +73,17 @@ def forecast(col, days):
     return [per.get(today + i, 0) for i in range(1, days + 1)]
 
 
-def due_counts(col):
+def due_tree(col):
+    try:
+        return col.sched.deck_due_tree()
+    except Exception:
+        return None
+
+
+def due_counts(col, tree=None):
     new = learn = review = 0
     try:
-        for child in col.sched.deck_due_tree().children:
+        for child in (tree or col.sched.deck_due_tree()).children:
             new += child.new_count
             learn += child.learn_count
             review += child.review_count
@@ -88,7 +95,7 @@ def due_counts(col):
 def card_states(col, dids):
     ph = ",".join("?" * len(dids))
     row = col.db.first(
-        f"select count(), sum(queue = 0), sum(queue in (1, 3)), sum(queue = 2 and ivl < 21), "
+        f"select count(), sum(queue = 0), sum(queue in (1, 3, 4)),sum(queue = 2 and ivl < 21), "
         f"sum(queue = 2 and ivl >= 21), sum(queue = -1),sum(lapses >= 8), sum(queue in (-2, -3)) "
         f"from cards where did in ({ph})", *dids)
     total, new, learning, young, mature, suspended, hard, buried = [int(v or 0) for v in row]
@@ -96,21 +103,34 @@ def card_states(col, dids):
                 suspended=suspended, hard=hard, buried=buried)
 
 
-def next_due(col, dids, new_waiting=False):
+def _per_day(col, did, kind):
+    """Daily limit ('new' or 'rev') of a deck's options; filtered decks count as unlimited."""
+    try:
+        return int(col.decks.config_dict_for_deck_id(did)[kind]["perDay"])
+    except Exception:
+        return 1
+
+
+def next_due(col, dids):
     """Days until more cards show up in these finished decks (0 = later today, None = nothing).
 
     Called when nothing is due now, so anything due today or earlier was held back
-    by a daily limit and comes tomorrow; the same goes for new cards.
+    by a daily limit and comes tomorrow; the same goes for new cards. Decks whose
+    limit is 0 are paused and do not count.
     """
     ph = ",".join("?" * len(dids))
     today = col.sched.today
-    found = [1] if new_waiting else []
+    found = []
+    new_dids = col.db.list(f"select distinct did from cards where did in ({ph}) and queue = 0", *dids)
+    if any(_per_day(col, d, "new") > 0 for d in new_dids):
+        found.append(1)
     lrn = col.db.scalar(f"select min(due) from cards where did in ({ph}) and queue = 1", *dids)
     if lrn:  # intraday learning: unix timestamp
         found.append(0 if lrn < col.sched.day_cutoff else 1)
-    day = col.db.scalar(f"select min(due) from cards where did in ({ph}) and queue in (2, 3)", *dids)
-    if day is not None:
-        found.append(max(1, int(day) - today))
+    for did, day in col.db.all(
+            f"select did, min(due) from cards where did in ({ph}) and queue in (2, 3) group by did", *dids):
+        if _per_day(col, did, "rev") > 0:
+            found.append(max(1, int(day) - today))
     return min(found) if found else None
 
 
