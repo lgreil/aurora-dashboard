@@ -293,7 +293,7 @@ body.aurora.overview { margin: 0 !important; padding: 28px 0 40px !important; }
 .ax-stack i.mature, .ax-sw.mature { background: var(--ax-due); }
 .ax-stack i.susp, .ax-sw.susp { background: var(--ax-text-3); }
 .ax-stack i.buried, .ax-sw.buried {
-    background: repeating-linear-gradient(135deg, var(--ax-text-3) 0 3px, transparent 3px 6px);
+    background: repeating-linear-gradient(135deg, var(--ax-text-3) 0 3px, var(--ax-text-2) 3px 6px);
 }
 .ax-states { display: grid; }
 .ax-state {

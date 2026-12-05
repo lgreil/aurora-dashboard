@@ -81,9 +81,14 @@ def due_tree(col):
 
 
 def due_counts(col, tree=None):
+    """Due counts summed over the top-level decks. Pass a tree from due_tree() to reuse it."""
     new = learn = review = 0
+    if tree is None:
+        tree = due_tree(col)
+    if tree is None:
+        return new, learn, review
     try:
-        for child in (tree or col.sched.deck_due_tree()).children:
+        for child in tree.children:
             new += child.new_count
             learn += child.learn_count
             review += child.review_count
@@ -103,33 +108,56 @@ def card_states(col, dids):
                 suspended=suspended, hard=hard, buried=buried)
 
 
-def _per_day(col, did, kind):
-    """Daily limit ('new' or 'rev') of a deck's options; filtered decks count as unlimited."""
+def _per_day(col, deck, kind):
+    """Daily limit ('new' or 'rev') of a deck from tomorrow on: its own "This deck" limit if set,
+    else its options preset. Today-only limits are ignored: nothing here is counted for today.
+    Filtered decks have no limits and count as open."""
+    if deck.get("dyn"):
+        return 1
+    override = deck.get("newLimit" if kind == "new" else "reviewLimit")
+    if override is not None:
+        return int(override)
     try:
-        return int(col.decks.config_dict_for_deck_id(did)[kind]["perDay"])
+        return int(col.decks.config_dict_for_deck_id(deck["id"])[kind]["perDay"])
     except Exception:
         return 1
 
 
-def next_due(col, dids):
-    """Days until more cards show up in these finished decks (0 = later today, None = nothing).
+def _open(col, did, view_did, kind):
+    """Whether cards of `did` can show up when studying `view_did`: the limit of every deck from
+    the viewed deck down to the card's deck must be above 0 (Anki caps subdecks this way)."""
+    view = col.decks.get(view_did)
+    if not view:
+        return True
+    vname = view["name"]
+    chain = [col.decks.get(did)] + list(col.decks.parents(did))
+    for deck in chain:
+        if deck and (deck["name"] == vname or deck["name"].startswith(vname + "::")):
+            if _per_day(col, deck, kind) <= 0:
+                return False
+    return True
+
+
+def next_due(col, dids, view_did):
+    """Days until more cards show up in this finished deck (0 = later today, None = nothing).
 
     Called when nothing is due now, so anything due today or earlier was held back
-    by a daily limit and comes tomorrow; the same goes for new cards. Decks whose
-    limit is 0 are paused and do not count.
+    by a daily limit and comes tomorrow; the same goes for new cards. Cards behind
+    a limit of 0 (paused decks) do not count.
     """
     ph = ",".join("?" * len(dids))
     today = col.sched.today
     found = []
     new_dids = col.db.list(f"select distinct did from cards where did in ({ph}) and queue = 0", *dids)
-    if any(_per_day(col, d, "new") > 0 for d in new_dids):
+    if any(_open(col, d, view_did, "new") for d in new_dids):
         found.append(1)
-    lrn = col.db.scalar(f"select min(due) from cards where did in ({ph}) and queue = 1", *dids)
-    if lrn:  # intraday learning: unix timestamp
+    # intraday learning and filtered-deck previews: unix timestamp
+    lrn = col.db.scalar(f"select min(due) from cards where did in ({ph}) and queue in (1, 4)", *dids)
+    if lrn:
         found.append(0 if lrn < col.sched.day_cutoff else 1)
     for did, day in col.db.all(
             f"select did, min(due) from cards where did in ({ph}) and queue in (2, 3) group by did", *dids):
-        if _per_day(col, did, "rev") > 0:
+        if _open(col, did, view_did, "rev"):
             found.append(max(1, int(day) - today))
     return min(found) if found else None
 

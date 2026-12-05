@@ -28,7 +28,7 @@ def render(col):
         sub = (f"{cs['total']} cards <span class='ax-dot'>·</span> {due} due today "
                f"<span class='ax-dot'>·</span> ≈ {stats.minutes(eta)}")
     else:
-        nd = stats.next_due(col, dids)
+        nd = stats.next_due(col, dids, did)
         when = {None: "nothing scheduled", 0: "more later today", 1: "next cards tomorrow"}.get(
             nd, f"next cards in {nd} days")
         sub = f"{cs['total']} cards <span class='ax-dot'>·</span> done for today <span class='ax-dot'>·</span> {when}"
