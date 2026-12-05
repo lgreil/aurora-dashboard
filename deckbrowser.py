@@ -17,6 +17,30 @@ def _greeting(hour):
     return "Good evening"
 
 
+def _deck_to_continue(col):
+    """(deck id, name) to continue: the current deck if it has cards due, else the first top-level deck that does."""
+    def has_due(node):
+        return node.new_count + node.learn_count + node.review_count > 0
+
+    try:
+        tops = list(col.sched.deck_due_tree().children)
+    except Exception:
+        return None
+    cur_id = col.decks.current()["id"]
+    stack = list(tops)
+    while stack:
+        node = stack.pop()
+        if node.deck_id == cur_id:
+            if has_due(node):
+                return node.deck_id, col.decks.name(node.deck_id)
+            break
+        stack.extend(node.children)
+    for node in tops:
+        if has_due(node):
+            return node.deck_id, col.decks.name(node.deck_id)
+    return None
+
+
 def render(col):
     now = datetime.datetime.now()
     new, learn, review = stats.due_counts(col)
@@ -38,9 +62,11 @@ def render(col):
     else:
         headline = "Nothing due today."
     cta = ""
-    if due:
-        cur = col.decks.current()
-        name = html.escape(cur.get("name", "").split("::")[-1])
+    target = _deck_to_continue(col) if due else None
+    if target:
+        did, name = target
+        name = html.escape(name.split("::")[-1])
+        cur = {"id": did}
         cta = (f'<button class="ax-cta" onclick="return pycmd(\'open:{int(cur["id"])}\')">'
                f'{ui.icon("play", "ax-cta-ico")}Continue {name}<kbd>Space</kbd><kbd>↵</kbd></button>'
                f"""<script>document.addEventListener('keydown',function(e){{

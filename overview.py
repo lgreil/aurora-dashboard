@@ -28,7 +28,7 @@ def render(col):
         sub = (f"{cs['total']} cards <span class='ax-dot'>·</span> {due} due today "
                f"<span class='ax-dot'>·</span> ≈ {stats.minutes(eta)}")
     else:
-        nd = stats.next_due(col, dids)
+        nd = stats.next_due(col, dids, new_waiting=cs["new"] > 0)
         when = {None: "nothing scheduled", 0: "more later today", 1: "next cards tomorrow"}.get(
             nd, f"next cards in {nd} days")
         sub = f"{cs['total']} cards <span class='ax-dot'>·</span> done for today <span class='ax-dot'>·</span> {when}"
@@ -78,6 +78,8 @@ def render(col):
     # ---- card states ----
     rows = [("New", "new", cs["new"]), ("Learning", "learn", cs["learning"]), ("Young", "young", cs["young"]),
             ("Mature", "mature", cs["mature"]), ("Suspended", "susp", cs["suspended"])]
+    if cs["buried"]:
+        rows.append(("Buried", "susp", cs["buried"]))
     total = sum(v for _, _, v in rows) or 1
     bar = "".join(f'<i class="{k}" style="flex:{v}" title="{n}: {v}"></i>' for n, k, v in rows if v)
     lst = "".join(f'<div class="ax-state"><span class="ax-sw {k}"></span><span>{n}</span><b>{v}</b>'

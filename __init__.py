@@ -56,7 +56,7 @@ def on_webview_will_set_content(web_content, context):
         return
     version = int(os.path.getmtime(CSS_PATH)) if os.path.exists(CSS_PATH) else 0
     web_content.css.append(f"/_addons/{ADDON}/web/aurora.css?v={version}")
-    if screen == "overview" and mw.col:
+    if screen == "overview" and mw.col and 'id="ax-overview"' not in web_content.body:
         try:
             web_content.body = overview.render(mw.col)
         except Exception as e:  # fall back to Anki's own overview
@@ -112,7 +112,8 @@ _orig_finished = getattr(Overview, "_show_finished_screen", None)
 
 def _show_finished_screen(self, *args, **kwargs):
     try:
-        self.web.stdHtml("", context=self)
+        # Render here so a failure falls back to Anki's page instead of a blank one.
+        self.web.stdHtml(overview.render(mw.col), context=self)
     except Exception as e:
         print(f"Aurora finished screen: {e}")
         if _orig_finished:
