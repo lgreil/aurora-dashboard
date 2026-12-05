@@ -100,3 +100,60 @@ def minutes(secs):
     if m < 1:
         return "under a minute"
     return f"{m} min" if m < 60 else f"{m // 60} h {m % 60:02d} min"
+
+
+# ---------------------------------------------------------------------------
+# Time model: per-type pace from your own review history (last 30 days)
+# ---------------------------------------------------------------------------
+DEFAULTS = dict(t_learn=8.0, t_review=8.0, t_relearn=8.0, steps_new=3.0, again_rate=0.10, relearn_per_lapse=1.5)
+
+
+def time_model(col, days=30):
+    """Learn your pace from the revlog. Falls back to defaults where data is thin.
+
+    t_learn / t_review / t_relearn: seconds per answer by revlog type (capped at 60 s)
+    steps_new:          answers a new card gets on the day it is first studied
+    again_rate:         share of review answers that are "Again"
+    relearn_per_lapse:  relearning answers that follow one lapse
+    """
+    since = (day_cutoff(col) - days * DAY) * 1000
+    m = dict(DEFAULTS)
+    m["samples"] = {}
+    for typ, key in ((0, "t_learn"), (1, "t_review"), (2, "t_relearn")):
+        n, secs = col.db.first(
+            "select count(), coalesce(sum(min(time, 60000)), 0) / 1000.0 from revlog "
+            "where id > ? and type = ? and ease > 0", since, typ)
+        m["samples"][key] = int(n or 0)
+        if n and n >= 20:
+            m[key] = secs / n
+    # Answers per new card on its first day (cards first seen in the window).
+    row = col.db.first(
+        "select count(), avg(c) from (select r.cid, count() c from revlog r "
+        "join (select cid, min(id) first from revlog group by cid having min(id) > ?) f on f.cid = r.cid "
+        "where r.id < f.first + 86400000 and r.ease > 0 group by r.cid)", since)
+    m["samples"]["steps_new"] = int(row[0] or 0)
+    if row[0] and row[0] >= 10 and row[1]:
+        m["steps_new"] = float(row[1])
+    total, again = col.db.first(
+        "select count(), sum(ease = 1) from revlog where id > ? and type = 1 and ease > 0", since)
+    m["samples"]["again_rate"] = int(total or 0)
+    if total and total >= 30:
+        m["again_rate"] = (again or 0) / total
+    relearn = col.db.scalar("select count() from revlog where id > ? and type = 2 and ease > 0", since) or 0
+    if again and again >= 10:
+        m["relearn_per_lapse"] = relearn / again
+    return m
+
+
+def review_seconds(m):
+    return m["t_review"] + m["again_rate"] * m["relearn_per_lapse"] * m["t_relearn"]
+
+
+def estimate_seconds(m, new, learn, review):
+    return (new * m["steps_new"] * m["t_learn"]
+            + learn * max(1.0, m["steps_new"] / 2) * m["t_learn"]
+            + review * review_seconds(m))
+
+
+def secs_label(s):
+    return f"{s:.0f} s" if s >= 10 else f"{s:.1f} s"

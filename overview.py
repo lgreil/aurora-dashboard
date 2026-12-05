@@ -18,15 +18,15 @@ def render(col):
     new, learn, review = (int(n) for n in col.sched.counts())
     due = new + learn + review
     cs = stats.card_states(col, dids)
-    avg = stats.avg_seconds(col)
     ret30, answers = stats.retention(col, 30, dids, reviews_only=False)
     recall, recall_n = stats.retention(col, 30, dids, reviews_only=True)
     hist = stats.daily_reviews(col, 14, dids)
 
     # ---- hero ----
+    eta = stats.estimate_seconds(stats.time_model(col), new, learn, review)
     if due:
         sub = (f"{cs['total']} cards <span class='ax-dot'>·</span> {due} due today "
-               f"<span class='ax-dot'>·</span> ≈ {stats.minutes(due * avg)}")
+               f"<span class='ax-dot'>·</span> ≈ {stats.minutes(eta)}")
     else:
         sub = f"{cs['total']} cards <span class='ax-dot'>·</span> nothing due right now"
     ring = ui.ring([(new, "var(--ax-new)"), (learn, "var(--ax-learn)"), (review, "var(--ax-due)")],

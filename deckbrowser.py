@@ -22,7 +22,8 @@ def render(col):
     new, learn, review = stats.due_counts(col)
     due = new + learn + review
     done, secs = stats.today_studied(col)
-    avg = stats.avg_seconds(col)
+    tm = stats.time_model(col)
+    eta = stats.estimate_seconds(tm, new, learn, review)
     streak, active_today = stats.streak(col)
     ret, _ = stats.retention(col, 7)
     ahead = stats.forecast(col, 7)
@@ -31,7 +32,7 @@ def render(col):
     # ---- hero ----
     pct = round(100 * done / (done + due)) if (done + due) else 100
     if due:
-        headline = f"{due} cards due today <span class='ax-dot'>·</span> about {stats.minutes(due * avg)}"
+        headline = f"{due} cards due today <span class='ax-dot'>·</span> about {stats.minutes(eta)}"
     elif done:
         headline = "All done for today. Nice work."
     else:
@@ -63,12 +64,14 @@ def render(col):
         streak_sub = "study today to keep it"
     else:
         streak_sub = "on track" if streak else "start today"
-    pace = f"{avg:.0f} s" if avg >= 10 else f"{avg:.1f} s"
+    per_review = stats.review_seconds(tm)
+    pace = (f"{stats.secs_label(tm['t_review'])} per review, {stats.secs_label(tm['t_learn'])} per learning step, "
+            f"about {tm['steps_new']:.1f} answers per new card and {round(100 * tm['again_rate'])}% Again on reviews")
     tiles = "".join([
-        ui.tile("due", "due", "Due today", due, f"≈ {stats.minutes(due * avg)}" if due else "all clear", seg,
+        ui.tile("due", "due", "Due today", due, f"≈ {stats.minutes(eta)}" if due else "all clear", seg,
                 tip=("Cards Anki will show you today across all decks, within your daily limits. "
-                     f"Time = due cards × your average time per answer over the last 7 days ({pace}). "
-                     "New cards usually need several answers, so the real time can be a bit longer.")),
+                     "The time is estimated from your own last 30 days: "
+                     f"{pace}. Each Again adds the relearning steps that usually follow.")),
         ui.tile("done", "done", "Studied", done, stats.minutes(secs) if done else "not started yet",
                 f'<div class="ax-bars">{bars}</div>',
                 tip="Answers you gave today and the time you spent. The bars show reviews per day over the last 7 days."),
@@ -77,10 +80,11 @@ def render(col):
         ui.tile("ret", "ret", "Retention", f"{round(ret)}<small>%</small>" if ret is not None else "–", "reviews · 7 days",
                 tip="Share of your review answers in the last 7 days that were not “Again”. Learning steps are not counted."),
         ui.tile("next", "next", "Tomorrow", ahead[0],
-                f"reviews · ≈ {stats.minutes(ahead[0] * avg)}" if ahead[0] else "nothing scheduled yet",
+                f"reviews · ≈ {stats.minutes(ahead[0] * per_review)}" if ahead[0] else "nothing scheduled yet",
                 tip=("Review cards already scheduled for tomorrow in Anki. This is the real schedule, not a guess. "
                      "Not included: new cards, short learning steps and cards you forget today. "
-                     f"Daily limits can lower the number. Time is estimated at your pace of {pace} per answer.")),
+                     f"Daily limits can lower the number. Time: about {stats.secs_label(per_review)} per review card, "
+                     "including the relearning after an Again (from your last 30 days).")),
     ])
     kpis = f'<section id="ax-kpis">{tiles}</section>'
 
