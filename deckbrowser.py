@@ -42,7 +42,12 @@ def render(col):
         cur = col.decks.current()
         name = html.escape(cur.get("name", "").split("::")[-1])
         cta = (f'<button class="ax-cta" onclick="return pycmd(\'open:{int(cur["id"])}\')">'
-               f'{ui.icon("play", "ax-cta-ico")}Continue {name}</button>')
+               f'{ui.icon("play", "ax-cta-ico")}Continue {name}<kbd>Space</kbd><kbd>↵</kbd></button>'
+               f"""<script>document.addEventListener('keydown',function(e){{
+      if(['Space','Enter','NumpadEnter'].indexOf(e.code)<0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+      if(e.target.closest&&e.target.closest('input,textarea,select,button,a,[data-info]'))return;
+      e.preventDefault(); if(!e.repeat) pycmd('open:{int(cur["id"])}');
+    }},true);</script>""")
     date = f"{ui.DAYS[now.weekday()]}, {ui.MONTHS[now.month - 1]} {now.day}"
     ring = ui.ring([(done, "url(#ax-grad)"), (due, "transparent")], f"{pct}%", "today",
                    "Studied today vs. still due")

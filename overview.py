@@ -36,7 +36,7 @@ def render(col):
                    due, "due today" if due else "all clear", f"New {new} · Learn {learn} · Review {review}")
     if due:
         actions = (f'<button class="ax-cta" onclick="pycmd(\'study\')">'
-                   f'{ui.icon("play", "ax-cta-ico")}Start Study<kbd>Space</kbd></button>')
+                   f'{ui.icon("play", "ax-cta-ico")}Start Study<kbd>Space</kbd><kbd>↵</kbd></button>')
     else:
         actions = (f'<button class="ax-cta" onclick="pycmd(\'studymore\')">'
                    f'{ui.icon("done", "ax-cta-ico")}Custom Study</button>')
@@ -99,7 +99,7 @@ def render(col):
                 + ui.columns(hist, labels, recent=7) + '</section>')
 
     space = "" if not due else """<script>document.addEventListener('keydown',function(e){
-      if(e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+      if(['Space','Enter','NumpadEnter'].indexOf(e.code)<0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
       if(e.target.closest&&e.target.closest('input,textarea,select,button,a,[data-info]'))return;
       e.preventDefault(); if(!e.repeat) pycmd('study');
     },true);</script>"""
