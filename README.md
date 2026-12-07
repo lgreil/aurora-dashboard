@@ -1,5 +1,7 @@
 # Aurora Dashboard for Anki
 
+[AnkiWeb](https://ankiweb.net/shared/info/359933796) · code `359933796`
+
 A calm, Apple-style dashboard for Anki desktop. Light and dark mode.
 
 - **Decks screen:** greeting, today ring, tiles for due / studied / streak / retention / tomorrow
@@ -17,12 +19,12 @@ collection; nothing leaves your computer.
 
 ## Install
 
-- From AnkiWeb: Tools › Add-ons › Get Add-ons, then paste the add-on code.
+- From [AnkiWeb](https://ankiweb.net/shared/info/359933796): Tools › Add-ons › Get Add-ons, then enter the code **359933796**.
 - From GitHub: download `aurora_dashboard.ankiaddon` from the
   [latest release](https://github.com/lgreil/aurora-dashboard/releases/latest) and double-click it,
   or use Tools › Add-ons › Install from file.
 
-Tested with Anki 25.09 and later.
+Tested with Anki 26.9. Meant for 25.09 and later.
 
 ## Settings
 
